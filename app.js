@@ -21,7 +21,7 @@ setIf('exag', init.exag);
 setIf('title', init.title);
 setIf('subtitle', init.sub);
 if (init.elev) $('elev').checked = true;
-if (init.trees === false) $('trees').checked = false;
+if (init.trees) $('trees').checked = true;
 
 const map = new maplibregl.Map({
   container: mapEl,
@@ -221,8 +221,10 @@ async function drawOverlay() {
   overlay.width = Math.round(mapEl.clientWidth * dpr);
   overlay.height = Math.round(mapEl.clientHeight * dpr);
   const ctx = overlay.getContext('2d');
+  paintHaze(ctx, overlay.width, overlay.height);
   paintLabels(ctx, overlay.width, overlay.height);
 }
+map.on('pitchend', drawOverlay); // haze strength follows pitch
 for (const id of ['title', 'subtitle']) $(id).addEventListener('input', drawOverlay);
 
 // Settings and view live in the URL hash (debounced: Safari throttles replaceState).
@@ -405,6 +407,14 @@ $('fill-title').addEventListener('click', async () => {
   }
 });
 
+// First visit or a link without labels: start with the place and coordinates in view.
+// The title goes through autoFillTitle, so a later search can still relabel it and a typed title wins.
+if (!$('subtitle').value) $('fill-subtitle').click();
+if (!$('title').value) {
+  const c = map.getCenter();
+  placeName(c.lat, c.lng).then((name) => { if (name) { autoFillTitle(name); saveState(); } }).catch(() => {}); // labels are optional; stay quiet
+}
+
 input.addEventListener('input', () => {
   clearTimeout(timer);
   ctrl?.abort();
@@ -487,6 +497,8 @@ async function exportPng() {
     const out = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
     const ctx = out.getContext('2d');
     ctx.drawImage(src, 0, 0);
+    paintHaze(ctx, out.width, out.height);
+    paperFinish(ctx, out.width, out.height);
     await loadLabelFonts();
     paintLabels(ctx, out.width, out.height);
     const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
@@ -555,6 +567,28 @@ function drawLine(ctx, text, f, px, x, y, maxW) {
 function loadLabelFonts() {
   const { title: tf, sub: sf } = fontPair;
   return Promise.all([document.fonts.load(cssFont(tf, 16), $('title').value.trim() || 'A'), document.fonts.load(cssFont(sf, 16), $('subtitle').value.trim() || 'A')]);
+}
+
+// Aerial haze: the far (upper) part of a tilted view fades into the ground colour. MapLibre's own fog
+// only renders with terrain on, so this stands in for it otherwise.
+function paintHaze(ctx, W, H) {
+  const k = Math.min(1, Math.max(0, (map.getPitch() - 30) / 40));
+  if (!k || map.getTerrain()) return;
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+  g.addColorStop(0, theme.bg + Math.round(k * 0.7 * 255).toString(16).padStart(2, '0'));
+  g.addColorStop(1, theme.bg + '00');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H * 0.55);
+}
+
+// Printed look for the export: a soft vignette. Before labels, so text stays crisp.
+// (No grain: noise made the PNG about 5x larger.)
+function paperFinish(ctx, W, H) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) / 2);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.12)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function paintLabels(ctx, W, H) {

@@ -10,7 +10,7 @@ export function encodeState(s) {
     if (s[k] !== undefined && s[k] !== '') p.set(k, s[k]);
   }
   if (s.elev) p.set('elev', '1');
-  if (s.trees === false) p.set('trees', '0');
+  if (s.trees) p.set('trees', '1');
   return '#' + p.toString().replace(/%2F/g, '/').replace(/%2C/g, ','); // both are legal in a fragment
 }
 
@@ -28,6 +28,6 @@ export function decodeState(hash) {
   const exag = +p.get('exag');
   if (p.has('exag') && Number.isFinite(exag)) out.exag = clamp(exag, 1, 5);
   if (p.get('elev') === '1') out.elev = true;
-  if (p.get('trees') === '0') out.trees = false;
+  if (p.get('trees') === '1') out.trees = true;
   return out;
 }
