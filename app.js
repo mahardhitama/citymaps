@@ -24,6 +24,15 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
 // Compact attribution starts expanded; collapse it to the (i) button.
 map.once('load', () => mapEl.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
 
+// Style edits need the style parsed. Don't gate on isStyleLoaded(): it is false whenever tiles are
+// loading, and 'load' fires only once, so a click made meanwhile was silently dropped.
+let ready = false;
+map.once('load', () => {
+  ready = true;
+  applyTheme(map, theme); // apply whatever was picked before the first load
+  updateTerrain();
+});
+
 // Reverse right-drag rotate and pitch.
 // shortcut: wraps private MapLibre 5.24 internals, switch to rotateSpeed/pitchSpeed options once a release ships them.
 for (const [h, key] of [[map.dragRotate._mouseRotate, 'bearingDelta'], [map.dragRotate._mousePitch, 'pitchDelta']]) {
@@ -48,8 +57,7 @@ for (const [key, t] of Object.entries(themes)) {
   btn.append(swatch, Object.assign(document.createElement('span'), { textContent: t.name }));
   btn.addEventListener('click', () => {
     theme = t;
-    if (map.isStyleLoaded()) applyTheme(map, t);
-    else map.once('load', () => applyTheme(map, theme));
+    if (ready) applyTheme(map, t);
     for (const b of $('themes').querySelectorAll('button')) b.setAttribute('aria-pressed', b === btn);
   });
   $('themes').append(btn);
@@ -103,10 +111,11 @@ function updateTerrain() {
   const on = $('elev').checked, exaggeration = +$('exag').value;
   $('exag-out').textContent = exaggeration + '×';
   $('exag').disabled = !on;
+  if (!ready) return; // the first 'load' applies the current controls
   map.setTerrain(on ? { source: 'dem', exaggeration } : null);
   map.setLayoutProperty('hillshade', 'visibility', on ? 'visible' : 'none');
 }
-for (const id of ['elev', 'exag']) $(id).addEventListener('input', () => (map.isStyleLoaded() ? updateTerrain() : map.once('load', updateTerrain)));
+for (const id of ['elev', 'exag']) $(id).addEventListener('input', updateTerrain);
 
 // Paper size in inches, honouring orientation.
 function paperInches() {
