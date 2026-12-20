@@ -16,6 +16,7 @@ Open http://localhost:5173.
 ## Use
 
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
+  If Photon is down, suggestions stop but Enter still searches (via Nominatim).
 - **Theme:** Classic, Coastal, Sage, Terracotta, Paper, Pastel.
 - **Label fonts:** 8 title/subtitle pairings (Geist, Playfair, Cormorant, DM Serif, Fraunces, Bebas, Space, Josefin), previewed in their own fonts.
 - **Elevation:** 3D terrain and hillshade, 1× by default, up to 5× exaggeration. Flat cities need about 3×.
@@ -39,7 +40,7 @@ At 16384 px, a 24 × 36 in print comes out at about 455 dpi.
 |---|---|---|
 | Map tiles (buildings, roads, water, parks) | [OpenFreeMap](https://openfreemap.org), OpenMapTiles schema | © OpenStreetMap contributors (ODbL) |
 | Elevation | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; SRTM, GMTED2010, ETOPO1, …) | Attribution to the listed sources |
-| Place search and reverse lookup | [Photon](https://photon.komoot.io) by komoot | OSM data; fair use |
+| Place search and reverse lookup | [Photon](https://photon.komoot.io) by komoot; [Nominatim](https://nominatim.org) as fallback (Enter and Fill only, no type-ahead, per its usage policy) | OSM data; fair use |
 | Fonts | Label pairings via [Fontsource](https://fontsource.org) (Geist, Playfair Display, Inter, Cormorant Garamond, Montserrat, DM Serif/Sans, Fraunces, Work Sans, Bebas Neue, IBM Plex Mono, Space Grotesk/Mono, Josefin Sans, Lato) | OFL-1.1 |
 
 Exports always carry "© OpenStreetMap contributors", plus the elevation credit when elevation is on.
@@ -57,6 +58,7 @@ so they stay in place as you pan. At most 60,000 trees are drawn per view.
 | `style.js` | MapLibre style, colour themes, elevation sources |
 | `trees.js` | Tree scattering on a global jittered grid |
 | `coords.js` | DD / DMS coordinate formatting |
+| `geocode.js` | Place search and reverse lookup, Photon with Nominatim fallback |
 | `fonts.js` | Label font pairings and Fontsource loading |
 | `docs/` | Design spec, implementation plan |
 

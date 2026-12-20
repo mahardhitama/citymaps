@@ -2,6 +2,7 @@ import { style, themes, applyTheme, DEM_ATTRIBUTION } from './style.js';
 import { scatterTrees } from './trees.js';
 import { formatCoords } from './coords.js';
 import { fontPairs, cssFont, linkFonts } from './fonts.js';
+import { searchPlaces, placeName } from './geocode.js';
 
 const $ = (id) => document.getElementById(id);
 const mapEl = $('map');
@@ -143,7 +144,7 @@ map.on('idle', () => {
   status(trees.features.length >= 60000 ? 'Tree cap reached (60k); zoom in for full cover.' : '');
 });
 
-// Place search: Photon (OSM-based, built for type-ahead; Nominatim's policy forbids autocomplete).
+// Place search UI. Providers and the Nominatim fallback live in geocode.js.
 const input = $('search').q, list = $('results');
 let hits = [], active = -1, timer, ctrl;
 
@@ -165,18 +166,18 @@ function render() {
   else input.removeAttribute('aria-activedescendant');
 }
 
-async function search(q) {
+// fallback: allow Nominatim (Enter only, never while typing).
+async function search(q, fallback = false) {
   ctrl?.abort();
   ctrl = new AbortController();
   try {
-    const res = await fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q), { signal: ctrl.signal });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    hits = (await res.json()).features;
+    hits = await searchPlaces(q, { signal: ctrl.signal, fallback });
     active = -1;
     render();
     status(hits.length ? '' : `No match for "${q}".`);
   } catch (err) {
-    if (err.name !== 'AbortError') status('Search failed: ' + err.message);
+    if (err.name === 'AbortError') return;
+    status(fallback ? 'Search failed: ' + err.message : 'Live suggestions unavailable. Press Enter to search.');
   }
 }
 
@@ -214,12 +215,9 @@ $('fill-title').addEventListener('click', async () => {
   const c = map.getCenter();
   status('Looking up place…');
   try {
-    const res = await fetch(`https://photon.komoot.io/reverse?lat=${c.lat}&lon=${c.lng}`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const p = (await res.json()).features[0]?.properties;
-    const city = p && (p.city || (p.type === 'city' && p.name) || p.county || p.state);
-    if (!p) return status('No place found here.');
-    $('title').value = [city, p.country].filter(Boolean).join(', ');
+    const name = await placeName(c.lat, c.lng);
+    if (!name) return status('No place found here.');
+    $('title').value = name;
     status('');
   } catch (err) {
     status('Place lookup failed: ' + err.message);
@@ -246,7 +244,7 @@ $('search').addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = input.value.trim();
   if (!q) return;
-  if (!hits.length) { clearTimeout(timer); await search(q); } // Enter before the delay fired
+  if (!hits.length) { clearTimeout(timer); await search(q, true); } // Enter before results, or Photon down
   pick(Math.max(active, 0));
 });
 
