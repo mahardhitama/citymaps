@@ -13,7 +13,7 @@ const ATTRIBUTION = '© OpenStreetMap contributors · OpenFreeMap';
 const map = new maplibregl.Map({
   container: mapEl,
   style,
-  center: [106.8229, -6.2000], // Thamrin-Sudirman, Jakarta
+  center: [106.8272, -6.1754], // Monas (National Monument), Jakarta
   zoom: 15.5,
   pitch: 60,
   bearing: -20,

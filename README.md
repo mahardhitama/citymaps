@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="og.jpg" alt="A tilted 3D map of central Kuala Lumpur with the Citymaps wordmark" width="100%">
+  <img src="og.jpg" alt="A tilted 3D map of Monas, the National Monument in Jakarta, with the Citymaps wordmark" width="100%">
 </p>
 
 <h1 align="center">Citymaps</h1>
@@ -80,10 +80,20 @@ so they stay in place as you pan. At most 60,000 trees are drawn per view.
 | `geocode.js` | Place search and reverse lookup, Photon with Nominatim fallback |
 | `fonts.js` | Label font pairings and Fontsource loading |
 | `favicon.svg`, `apple-touch-icon.png`, `og.jpg` | Browser icon, home-screen icon, social share image (1200 × 630) |
+| `og-render.html` | Page that renders `og.jpg`; see below |
 | `docs/` | Design spec, implementation plan |
 
 To add a theme, add an entry to `themes` in `style.js` with the same keys as the others.
 To add a font pairing, add an entry to `fontPairs` in `fonts.js`; the font must be on Fontsource.
+
+### Share image
+
+`og.jpg` is the link-preview image and the banner above. To refresh it, start the local server, edit the view in
+`og-render.html`, then:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars --window-size=1200,630 --virtual-time-budget=25000 --screenshot=og.png http://localhost:5173/og-render.html && sips -s format jpeg -s formatOptions 85 og.png --out og.jpg && rm og.png
+```
 
 ## ✅ Tests
 

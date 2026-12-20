@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- Renders og.jpg (social share image / README banner). See README "Share image". -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-serif@5.2.2/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-sans@5.3.1/500.css">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #ebe9e3; }
+  #map { position: absolute; inset: 0; }
+  .maplibregl-ctrl-attrib, .maplibregl-ctrl-logo { display: none !important; }
+  .card { position: absolute; left: 56px; bottom: 56px; padding: 28px 36px 26px; background: #fffffff2; border-radius: 6px; }
+  h1 { margin: 0; font: 400 76px/1 "Geist Serif", Georgia, serif; letter-spacing: 0.14em; text-transform: uppercase; color: #243a49; }
+  .attr { position: absolute; right: 14px; bottom: 10px; font: 500 13px "Geist Sans", system-ui, sans-serif; color: #243a49; background: #ffffffcc; padding: 3px 8px; border-radius: 3px; }
+  p { margin: 14px 0 0; font: 500 20px/1 "Geist Sans", system-ui, sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: #56697a; }
+</style></head>
+<body>
+<div id="map"></div>
+<div class="card"><h1>Citymaps</h1><p>3D wall-art maps from OpenStreetMap</p></div>
+<div class="attr">© OpenStreetMap contributors · OpenFreeMap</div>
+<script type="module">
+  import { style } from './style.js';
+  // Monas (National Monument), Jakarta, framed above the wordmark card.
+  new maplibregl.Map({ container: 'map', style, center: [106.8252, -6.1790], zoom: 15.5, pitch: 60, bearing: -20, interactive: false, attributionControl: false });
+</script>
+</body></html>
