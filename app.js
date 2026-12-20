@@ -87,9 +87,9 @@ for (const [key, p] of Object.entries(fontPairs)) {
   btn.dataset.font = key;
   btn.setAttribute('aria-pressed', p === fontPair);
   const t = Object.assign(document.createElement('span'), { className: 't', textContent: p.title.upper ? p.name.toUpperCase() : p.name });
-  t.style.cssText = `font-family: "${p.title.family}", ${p.title.fallback}; font-weight: ${p.title.weight}; letter-spacing: ${p.title.spacing}em`;
-  const s = Object.assign(document.createElement('span'), { className: 's', textContent: `${p.sub.family} · 3.15° N` });
-  s.style.cssText = `font-family: "${p.sub.family}", ${p.sub.fallback}; font-weight: ${p.sub.weight}; letter-spacing: ${p.sub.spacing}em;` + (p.sub.upper ? 'text-transform: uppercase' : '');
+  t.style.cssText = `font-family: "${p.title.family}", ${p.title.fallback}; font-weight: ${p.title.weight}`;
+  const s = Object.assign(document.createElement('span'), { className: 's', textContent: p.sub.family });
+  s.style.cssText = `font-family: "${p.sub.family}", ${p.sub.fallback}; font-weight: ${p.sub.weight};` + (p.sub.upper ? 'text-transform: uppercase' : '');
   btn.append(t, s);
   btn.addEventListener('click', () => {
     fontPair = p;
