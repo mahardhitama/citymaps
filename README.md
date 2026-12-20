@@ -41,8 +41,8 @@ Then open <http://localhost:5173>. Pushes to `main` deploy to Vercel automatical
 - **Keyboard:** `/` search, `O` orbit, `Ctrl`/`⌘`+`E` export.
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
   If Photon is down, suggestions stop but Enter still searches (via Nominatim).
-- **Theme:** Coastal, Paper, Parchment, Pastel, Sage (default), Terracotta.
-- **Label fonts:** 8 title/subtitle pairings (Bebas, Cormorant, DM Serif, Geist, Iosevka, Josefin, Playfair, Space), previewed in their own fonts.
+- **Theme:** Coastal, Parchment, Pastel (default), Sage, Sakura, Terracotta.
+- **Label fonts:** 8 title/subtitle pairings (Bebas, Cormorant, DM Serif, Geist, Iosevka, Josefin (default), Playfair, Space), previewed in their own fonts.
 - **Elevation:** 3D terrain and hillshade, off by default. Exaggeration goes from 1× to 5×; flat cities need about 3×.
 - **Camera toolbar** (above the map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW; *Orbit* slowly turns the camera.
   "View from N" puts the camera north of the centre, looking south.

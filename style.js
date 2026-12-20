@@ -6,15 +6,10 @@ export const themes = {
     halo: '#d9e7f0', path: '#9fb0bf', minor: '#6d8399', major: '#33506e', motorway: '#1f3a5a', rail: '#22324a',
     building: '#ffffff', tree: ['#86a98a', '#a0bfa3'], ink: '#1f3a5a',
   },
-  paper: {
-    name: 'Paper', shade: '#4a4a4a', bg: '#f5f5f2', grass: '#ebebe6', wood: '#deded8', park: '#e4e4de', water: '#d6d9db',
-    halo: '#e8eaeb', path: '#9a9a9a', minor: '#555555', major: '#262626', motorway: '#111111', rail: '#333333',
-    building: '#ffffff', tree: ['#c4c4bd', '#d2d2cb'], ink: '#111111',
-  },
   parchment: {
-    name: 'Parchment', shade: '#5a4632', bg: '#efe6d2', grass: '#e2dbbf', wood: '#c6c19c', park: '#d5cfae', water: '#b7cac3',
-    halo: '#e2e4d5', path: '#b9a78b', minor: '#8a7259', major: '#6a5440', motorway: '#56402e', rail: '#4a3a2e',
-    building: '#fbf6eb', tree: ['#8e9a63', '#a6ae7a'], ink: '#4a3626',
+    name: 'Parchment', shade: '#4e463d', bg: '#f2efe8', grass: '#e6e3d6', wood: '#cfccb7', park: '#dcd9ca', water: '#bccac7',
+    halo: '#e3e7e1', path: '#b9a78b', minor: '#8a7259', major: '#6a5440', motorway: '#56402e', rail: '#4a3a2e',
+    building: '#fcfbf7', tree: ['#949c74', '#aab08c'], ink: '#4a3f2c',
   },
   pastel: {
     name: 'Pastel', shade: '#5d4e86', bg: '#f7f0ea', grass: '#dcebd0', wood: '#bcdcae', park: '#cde5bf', water: '#a9d6e5',
@@ -26,10 +21,16 @@ export const themes = {
     halo: '#dce7e3', path: '#9aa79a', minor: '#6b7f6e', major: '#3f5645', motorway: '#2f4436', rail: '#2a3b30',
     building: '#fbfbf7', tree: ['#7f9a5f', '#9ab27a'], ink: '#2f4436',
   },
+  // Cherry-blossom spring: blush ground, pale indigo water, pink crowns, plum ink.
+  sakura: {
+    name: 'Sakura', shade: '#5a4650', bg: '#f8f2f1', grass: '#e8ecdf', wood: '#c9d4bb', park: '#dde5d2', water: '#c3d4df',
+    halo: '#e3ebf0', path: '#e0b9c1', minor: '#d48ea0', major: '#b65a73', motorway: '#8c3d55', rail: '#4b3a44',
+    building: '#fffcfc', tree: ['#efb4c4', '#f7ccd7'], ink: '#5c2f3e',
+  },
   terracotta: {
-    name: 'Terracotta', shade: '#6e3f2a', bg: '#f3e7d9', grass: '#e2d9bd', wood: '#c9c49a', park: '#d6cfaa', water: '#a9c6c3',
-    halo: '#dfe6dc', path: '#c99a83', minor: '#c47a5c', major: '#b0533a', motorway: '#8e3b28', rail: '#5e3a2e',
-    building: '#fbf5ec', tree: ['#9aa86a', '#b3bb7f'], ink: '#7a3524',
+    name: 'Terracotta', shade: '#52443e', bg: '#f3f1ee', grass: '#e5e3d8', wood: '#cdcbb7', park: '#dbd9cc', water: '#b3c7c6',
+    halo: '#e2e8e5', path: '#c99a83', minor: '#c47a5c', major: '#b0533a', motorway: '#8e3b28', rail: '#5e3a2e',
+    building: '#fdfcfa', tree: ['#9ba37a', '#b2b892'], ink: '#62362a',
   },
 };
 
@@ -127,7 +128,7 @@ const layers = [
   },
   { id: 'trees', type: 'fill-extrusion', source: 'trees', paint: { 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'] } },
 ];
-const initial = paintFor(themes.sage);
+const initial = paintFor(themes.pastel);
 for (const l of layers) l.paint[initial[l.id][0]] = initial[l.id][1];
 
 export const style = {
@@ -144,7 +145,7 @@ export const style = {
   transition: { duration: 0, delay: 0 },
   // Lower, slightly stronger sun than before so walls and roofs read as separate planes. Viewport-anchored:
   // a map-anchored sun left the camera-facing walls in shade whenever the map was rotated toward it.
-  sky: skyFor(themes.sage),
+  sky: skyFor(themes.pastel),
   light: { anchor: 'viewport', color: '#ffffff', intensity: 0.45, position: [1.15, 210, 50] },
   layers,
 };

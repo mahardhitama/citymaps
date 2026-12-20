@@ -59,7 +59,7 @@ for (const [h, key] of [[map.dragRotate._mouseRotate, 'bearingDelta'], [map.drag
 }
 
 // Theme picker: each button previews the theme's ground, buildings, park, water and main roads.
-let theme = themes[init.theme] ?? themes.sage;
+let theme = themes[init.theme] ?? themes.pastel;
 for (const [key, t] of Object.entries(themes)) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -80,7 +80,7 @@ for (const [key, t] of Object.entries(themes)) {
 
 // Font pairing picker: each button previews its title and subtitle faces.
 linkFonts();
-let fontPair = fontPairs[init.font] ?? fontPairs.geist;
+let fontPair = fontPairs[init.font] ?? fontPairs.josefin;
 for (const [key, p] of Object.entries(fontPairs)) {
   const btn = document.createElement('button');
   btn.type = 'button';
