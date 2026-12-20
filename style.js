@@ -43,6 +43,11 @@ const line = (id, classes, lo, hi, extra = {}) => ({
 });
 const fill = (id, sourceLayer, filter) => ({ id, type: 'fill', source: 'omt', 'source-layer': sourceLayer, paint: {}, ...(filter && { filter }) });
 
+const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => {
+  const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16);
+  return Math.round(x + (y - x) * k).toString(16).padStart(2, '0');
+}).join('');
+
 // layer id -> [paint property, theme value]
 const paintFor = (t) => ({
   bg: ['background-color', t.bg],
@@ -54,10 +59,15 @@ const paintFor = (t) => ({
   waterway: ['line-color', t.water],
   paths: ['line-color', t.path],
   'roads-minor': ['line-color', t.minor],
-  'roads-major': ['line-color', t.major],
-  'roads-motorway': ['line-color', t.motorway],
+  'roads-major-case': ['line-color', t.major],
+  'roads-major': ['line-color', mix(t.major, t.bg, 0.55)],
+  'roads-motorway-case': ['line-color', t.motorway],
+  'roads-motorway': ['line-color', mix(t.motorway, t.bg, 0.5)],
   rail: ['line-color', t.rail],
-  buildings: ['fill-extrusion-color', t.building],
+  'building-shadow': ['fill-color', t.shade],
+  // Taller buildings drift toward the shade colour so skylines and landmarks stand out.
+  buildings: ['fill-extrusion-color', ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 0],
+    10, t.building, 60, mix(t.building, t.shade, 0.12), 150, mix(t.building, t.shade, 0.28)]],
   trees: ['fill-extrusion-color', ['case', ['==', ['get', 'part'], 0], t.shade, ['match', ['get', 'shade'], 0, t.tree[0], t.tree[1]]]],
   hillshade: ['hillshade-shadow-color', t.shade],
 });
@@ -69,8 +79,15 @@ const DEM = {
   attribution: DEM_ATTRIBUTION,
 };
 
+// Aerial haze: the far city fades into the theme's ground colour.
+const skyFor = (t) => ({
+  'sky-color': t.bg, 'horizon-color': t.bg, 'fog-color': t.bg,
+  'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0,
+});
+
 export function applyTheme(map, t) {
   for (const [id, [prop, value]] of Object.entries(paintFor(t))) map.setPaintProperty(id, prop, value);
+  map.setSky(skyFor(t));
 }
 
 const layers = [
@@ -87,9 +104,19 @@ const layers = [
   { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', paint: { 'line-width': width(0.5, 6) } },
   line('paths', ['path'], 0.3, 2, { 'line-opacity': 0.8 }),
   line('roads-minor', ['minor', 'service', 'track'], 0.5, 7),
-  line('roads-major', ['primary', 'secondary', 'tertiary'], 1, 13),
-  line('roads-motorway', ['motorway', 'trunk'], 1.5, 18),
+  line('roads-major-case', ['primary', 'secondary', 'tertiary'], 1, 13),
+  line('roads-major', ['primary', 'secondary', 'tertiary'], 0.5, 9.5),
+  line('roads-motorway-case', ['motorway', 'trunk'], 1.5, 18),
+  line('roads-motorway', ['motorway', 'trunk'], 0.8, 13.5),
   line('rail', ['rail', 'transit'], 1, 5),
+  { // contact shadow: the footprint nudged away from the light, under the extrusion
+    id: 'building-shadow', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 13,
+    paint: {
+      // Screen-anchored like the light, falling away from it (light sits low-left of the viewer).
+      'fill-opacity': 0.3, 'fill-translate-anchor': 'viewport',
+      'fill-translate': ['interpolate', ['exponential', 2], ['zoom'], 13, ['literal', [0.3, -0.4]], 18, ['literal', [9, -12]]],
+    },
+  },
   {
     id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13,
     paint: {
@@ -115,6 +142,9 @@ export const style = {
   // No colour fades: with terrain on, MapLibre caches the draped layers from the fade's first
   // frame (still the old colours) and doesn't redraw them until the camera moves.
   transition: { duration: 0, delay: 0 },
-  light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.15, 200, 35] },
+  // Lower, slightly stronger sun than before so walls and roofs read as separate planes. Viewport-anchored:
+  // a map-anchored sun left the camera-facing walls in shade whenever the map was rotated toward it.
+  sky: skyFor(themes.sage),
+  light: { anchor: 'viewport', color: '#ffffff', intensity: 0.45, position: [1.15, 210, 50] },
   layers,
 };
