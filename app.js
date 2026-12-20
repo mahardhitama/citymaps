@@ -45,7 +45,7 @@ for (const [h, key] of [[map.dragRotate._mouseRotate, 'bearingDelta'], [map.drag
 }
 
 // Theme picker: each button previews the theme's ground, buildings, park, water and main roads.
-let theme = themes.classic;
+let theme = themes.sage;
 for (const [key, t] of Object.entries(themes)) {
   const btn = document.createElement('button');
   btn.type = 'button';

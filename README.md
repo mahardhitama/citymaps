@@ -36,7 +36,7 @@ Then open <http://localhost:5173>. Pushes to `main` deploy to Vercel automatical
 
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
   If Photon is down, suggestions stop but Enter still searches (via Nominatim).
-- **Theme:** Classic, Coastal, Sage, Terracotta, Paper, Pastel.
+- **Theme:** Coastal, Paper, Parchment, Pastel, Sage (default), Terracotta.
 - **Label fonts:** 8 title/subtitle pairings (Geist, Playfair, Cormorant, DM Serif, Fraunces, Bebas, Space, Josefin), previewed in their own fonts.
 - **Elevation:** 3D terrain and hillshade, 1× by default, up to 5× exaggeration. Flat cities need about 3×.
 - **Camera toolbar** (bottom of map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW.
