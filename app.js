@@ -312,7 +312,8 @@ function pick(i) {
   map.flyTo({ center: [lon, lat], zoom: 15.5 });
   input.value = f.properties.name || detail(f.properties);
   autoFillTitle(input.value);
-  if (!$('subtitle').value) fillCoords(lat, lon);
+  if (!$('subtitle').value || $('subtitle').value === filled?.text) fillCoords(lat, lon);
+  pinLabels(lon, lat);
   hits = [];
   render();
 }
@@ -360,6 +361,7 @@ $('surprise').addEventListener('click', () => {
   input.value = name;
   $('title').value = autoTitle = name; // Surprise always relabels; search keeps a typed title
   fillCoords(lat, lon);
+  pinLabels(lon, lat);
   searchStatus('');
 });
 
@@ -399,7 +401,7 @@ $('fill-title').addEventListener('click', async () => {
   try {
     const name = await placeName(c.lat, c.lng);
     if (!name) return status('No place found here.');
-    $('title').value = name;
+    $('title').value = autoTitle = name; // filled, not typed: keeps following the map
     drawOverlay();
     status('');
   } catch (err) {
@@ -414,6 +416,28 @@ if (!$('title').value) {
   const c = map.getCenter();
   placeName(c.lat, c.lng).then((name) => { if (name) { autoFillTitle(name); saveState(); } }).catch(() => {}); // labels are optional; stay quiet
 }
+
+// Auto-filled labels follow the map centre; typed ones stay. The title waits for the view to settle,
+// since each lookup is a reverse-geocoding call, and drops answers for a centre already left.
+let labelAt = null, titleTimer, titleSeq = 0;
+function pinLabels(lon, lat) { // search and Surprise label their own target; don't geocode over it
+  labelAt = [lon, lat];
+  clearTimeout(titleTimer);
+  titleSeq++;
+}
+map.on('moveend', () => {
+  const c = map.getCenter();
+  if (labelAt && map.project(labelAt).dist(map.project(c)) < 2) return; // rotate, tilt or orbit: centre unchanged
+  labelAt = c;
+  if (filled && $('subtitle').value === filled.text) fillCoords(c.lat, c.lng);
+  const t = $('title').value;
+  if (t && t !== autoTitle) return;
+  clearTimeout(titleTimer);
+  const seq = ++titleSeq;
+  titleTimer = setTimeout(() => placeName(c.lat, c.lng)
+    .then((name) => { if (name && seq === titleSeq) { autoFillTitle(name); saveState(); } })
+    .catch(() => {}), 800);
+});
 
 input.addEventListener('input', () => {
   clearTimeout(timer);
