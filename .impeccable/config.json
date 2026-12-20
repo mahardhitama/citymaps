@@ -11,6 +11,33 @@
         ],
         "createdAt": "2026-12-20T04:24:59.466Z",
         "reason": "Claude: #preview-img src is set at runtime to the exported PNG blob URL before the dialog opens"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist sans",
+        "files": [
+          "og-render.html"
+        ],
+        "createdAt": "2026-12-20T05:10:00.000Z",
+        "reason": "Claude: user chose Geist Serif/Sans; share image matches the app's brand"
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist serif",
+        "files": [
+          "og-render.html"
+        ],
+        "createdAt": "2026-12-20T05:10:00.000Z",
+        "reason": "Claude: user chose Geist Serif/Sans; share image matches the app's brand"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "og-render.html"
+        ],
+        "createdAt": "2026-12-20T05:10:00.000Z",
+        "reason": "Claude: background is fully covered by the map; only shows while tiles load"
       }
     ]
   }
