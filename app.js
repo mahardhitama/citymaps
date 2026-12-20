@@ -21,6 +21,7 @@ setIf('exag', init.exag);
 setIf('title', init.title);
 setIf('subtitle', init.sub);
 if (init.elev) $('elev').checked = true;
+if (init.trees === false) $('trees').checked = false;
 
 const map = new maplibregl.Map({
   container: mapEl,
@@ -231,7 +232,7 @@ function currentHash() {
   return encodeState({
     zoom: map.getZoom(), lat: c.lat, lon: c.lng, bearing: map.getBearing(), pitch: map.getPitch(),
     theme: Object.keys(themes).find((k) => themes[k] === theme), font: Object.keys(fontPairs).find((k) => fontPairs[k] === fontPair),
-    paper: $('paper').value, orient: $('orient').value, dpi: clampDpi(), exag: +$('exag').value, elev: $('elev').checked,
+    paper: $('paper').value, orient: $('orient').value, dpi: clampDpi(), exag: +$('exag').value, elev: $('elev').checked, trees: $('trees').checked,
     title: $('title').value.trim(), sub: $('subtitle').value.trim(),
   });
 }
@@ -243,22 +244,27 @@ map.on('moveend', saveState);
 for (const ev of ['input', 'change', 'click']) document.querySelector('aside').addEventListener(ev, saveState);
 fitFrame();
 
-// Trees: rebuilt from rendered park/wood polygons whenever the view settles somewhere new.
+// Trees: rebuilt from rendered wood and city-park polygons whenever the view settles somewhere new.
+// Not the 'park' source-layer: it holds protected-area boundaries (heritage zones, reserves) that span rivers and streets.
+const TREE_FILTER = ['any', ['==', ['get', 'class'], 'wood'], ['==', ['get', 'subclass'], 'park']];
 let trees = { type: 'FeatureCollection', features: [] };
 let lastView = '';
 map.on('idle', () => {
   const c = map.getCenter();
-  const view = [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), mapEl.clientWidth, mapEl.clientHeight]
-    .map((v) => v.toFixed(5)).join();
+  const view = [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), mapEl.clientWidth, mapEl.clientHeight, $('trees').checked]
+    .map((v) => (typeof v === 'number' ? v.toFixed(5) : v)).join();
   if (view === lastView) return;
   lastView = view;
-  const polygons = map.getZoom() < 13.5 ? [] : map.queryRenderedFeatures({ layers: ['park', 'wood'] }).flatMap((f) =>
+  const on = $('trees').checked && map.getZoom() >= 13.5;
+  const rendered = (opts) => (on ? map.queryRenderedFeatures(opts) : []).flatMap((f) =>
     f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []);
   const detail = map.getZoom() >= 15, max = detail ? 20000 : 60000; // shaped trees up close, simple blocks further out
-  trees = scatterTrees(polygons, { detail, max });
+  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water'] }) });
   map.getSource('trees').setData(trees);
   status(trees.count >= max ? `Tree cap reached (${max / 1000}k); zoom in for full cover.` : '');
 });
+
+$('trees').addEventListener('input', () => map.triggerRepaint()); // the next 'idle' rebuilds (or clears) them
 
 // Place search UI. Providers and the Nominatim fallback live in geocode.js.
 const input = $('search').q, list = $('results');

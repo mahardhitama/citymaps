@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { encodeState, decodeState } from './state.js';
 
 test('round-trips view, controls and unicode labels', () => {
-  const s = { zoom: 15.5, lat: -6.1754, lon: 106.8272, bearing: -20, pitch: 60, theme: 'sage', font: 'geist', paper: '297,420,mm', orient: 'portrait', dpi: 300, exag: 2.5, elev: true, title: 'São Paulo & Co', sub: '6.1754° S' };
+  const s = { zoom: 15.5, lat: -6.1754, lon: 106.8272, bearing: -20, pitch: 60, theme: 'sage', font: 'geist', paper: '297,420,mm', orient: 'portrait', dpi: 300, exag: 2.5, elev: true, trees: false, title: 'São Paulo & Co', sub: '6.1754° S' };
   const back = decodeState(encodeState(s));
   assert.deepEqual(back, { ...s, dpi: 300, exag: 2.5 });
 });
@@ -15,6 +15,6 @@ test('drops bad values and clamps ranges', () => {
 });
 
 test('omits empty labels and default elevation', () => {
-  const h = encodeState({ zoom: 1, lat: 0, lon: 0, bearing: 0, pitch: 0, title: '', elev: false });
+  const h = encodeState({ zoom: 1, lat: 0, lon: 0, bearing: 0, pitch: 0, title: '', elev: false, trees: true });
   assert.equal(h, '#map=1/0/0/0/0');
 });
