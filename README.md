@@ -1,0 +1,78 @@
+# Citymaps
+
+3D city maps from OpenStreetMap data, styled for printing as wall art. View any place in a tilted
+3D map in the browser and export a high-resolution PNG.
+
+## Run
+
+No build step and no dependencies. Serve the folder over HTTP (ES modules don't load from `file://`):
+
+```bash
+python3 -m http.server 5173 --bind 127.0.0.1
+```
+
+Open http://localhost:5173.
+
+## Use
+
+- **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
+- **Theme:** Classic, Coastal, Sage, Terracotta, Paper, Pastel.
+- **Label fonts:** 8 title/subtitle pairings (Geist, Playfair, Cormorant, DM Serif, Fraunces, Bebas, Space, Josefin), previewed in their own fonts.
+- **Elevation:** 3D terrain and hillshade, 1× by default, up to 5× exaggeration. Flat cities need about 3×.
+- **Camera toolbar** (bottom of map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW.
+  "View from N" puts the camera north of the centre, looking south.
+- **Mouse:** drag to pan, right-drag to rotate and tilt (direction reversed from MapLibre's default), scroll to zoom.
+- **Paper / Orientation / DPI:** the map frame takes the paper's shape; the export prints exactly what is in the frame.
+- **Title / Subtitle:** optional. *Fill* puts in the city and country at the map centre, or its coordinates.
+  *DD* / *DMS* switches the coordinate format.
+- **Export PNG:** renders the frame offscreen at the chosen size and opens it in a fullscreen preview with size and DPI; click **Download PNG** to save it, or Esc to close.
+
+### Print size limit
+
+The export is capped by the GPU's maximum canvas size (usually 8192 or 16384 px on the long side).
+Above that, the tool exports at the largest size it can and shows the effective DPI in the sidebar.
+At 16384 px, a 24 × 36 in print comes out at about 455 dpi.
+
+## Data sources
+
+| Data | Source | Licence / attribution |
+|---|---|---|
+| Map tiles (buildings, roads, water, parks) | [OpenFreeMap](https://openfreemap.org), OpenMapTiles schema | © OpenStreetMap contributors (ODbL) |
+| Elevation | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; SRTM, GMTED2010, ETOPO1, …) | Attribution to the listed sources |
+| Place search and reverse lookup | [Photon](https://photon.komoot.io) by komoot | OSM data; fair use |
+| Fonts | Label pairings via [Fontsource](https://fontsource.org) (Geist, Playfair Display, Inter, Cormorant Garamond, Montserrat, DM Serif/Sans, Fraunces, Work Sans, Bebas Neue, IBM Plex Mono, Space Grotesk/Mono, Josefin Sans, Lato) | OFL-1.1 |
+
+Exports always carry "© OpenStreetMap contributors", plus the elevation credit when elevation is on.
+Keep both on prints: the licences require it.
+
+Trees are not individual OSM trees. They are scattered over park and wood areas on a fixed grid,
+so they stay in place as you pan. At most 60,000 trees are drawn per view.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | Page layout and sidebar |
+| `app.js` | Map setup, trees, search, title and subtitle Fill buttons, camera toolbar, export |
+| `style.js` | MapLibre style, colour themes, elevation sources |
+| `trees.js` | Tree scattering on a global jittered grid |
+| `coords.js` | DD / DMS coordinate formatting |
+| `fonts.js` | Label font pairings and Fontsource loading |
+| `docs/` | Design spec, implementation plan |
+
+To add a theme, add an entry to `themes` in `style.js` with the same keys as the others.
+To add a font pairing, add an entry to `fontPairs` in `fonts.js`; the font must be on Fontsource.
+
+## Test
+
+```bash
+node --test
+```
+
+Covers tree scattering (inside-only, stable across tile splits, holes, cap) and coordinate formatting.
+
+## Known limits
+
+- The right-drag reversal hooks into MapLibre internals (pinned to 5.24 behaviour). Check it after a MapLibre upgrade.
+- MapLibre is loaded from `unpkg.com/maplibre-gl@5`, so a newer 5.x may load.
+- No circular "detail inside a ring" mask.
