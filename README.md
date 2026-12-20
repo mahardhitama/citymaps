@@ -1,9 +1,28 @@
-# Citymaps
+<p align="center">
+  <img src="og.jpg" alt="A tilted 3D map of central Kuala Lumpur with the Citymaps wordmark" width="100%">
+</p>
 
-3D city maps from OpenStreetMap data, styled for printing as wall art. View any place in a tilted
-3D map in the browser and export a high-resolution PNG.
+<h1 align="center">Citymaps</h1>
 
-## Run
+<p align="center">
+  <strong>3D city maps from OpenStreetMap, styled for printing as wall art.</strong><br>
+  Find any place, tilt it in 3D, pick a theme and fonts, and export a print-ready PNG.
+</p>
+
+<p align="center">
+  <a href="https://citymaps-sigma.vercel.app"><strong>Open the live app →</strong></a>
+</p>
+
+<p align="center">
+  <img alt="No build step" src="https://img.shields.io/badge/build-none-243a49">
+  <img alt="MapLibre GL JS 5" src="https://img.shields.io/badge/MapLibre_GL_JS-5-243a49">
+  <img alt="Data: OpenStreetMap" src="https://img.shields.io/badge/data-OpenStreetMap-7ebc6f">
+  <img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-56697a">
+</p>
+
+---
+
+## 🚀 Run locally
 
 No build step and no dependencies. Serve the folder over HTTP (ES modules don't load from `file://`):
 
@@ -11,9 +30,9 @@ No build step and no dependencies. Serve the folder over HTTP (ES modules don't 
 python3 -m http.server 5173 --bind 127.0.0.1
 ```
 
-Open http://localhost:5173.
+Then open <http://localhost:5173>. Pushes to `main` deploy to Vercel automatically.
 
-## Use
+## 🗺️ Using it
 
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
   If Photon is down, suggestions stop but Enter still searches (via Nominatim).
@@ -28,13 +47,13 @@ Open http://localhost:5173.
   *DD* / *DMS* switches the coordinate format.
 - **Export PNG:** renders the frame offscreen at the chosen size and opens it in a fullscreen preview with size and DPI; click **Download PNG** to save it, or Esc to close.
 
-### Print size limit
+### 🖨️ Print size limit
 
 The export is capped by the GPU's maximum canvas size (usually 8192 or 16384 px on the long side).
 Above that, the tool exports at the largest size it can and shows the effective DPI in the sidebar.
 At 16384 px, a 24 × 36 in print comes out at about 455 dpi.
 
-## Data sources
+## 📚 Data sources
 
 | Data | Source | Licence / attribution |
 |---|---|---|
@@ -49,7 +68,7 @@ Keep both on prints: the licences require it.
 Trees are not individual OSM trees. They are scattered over park and wood areas on a fixed grid,
 so they stay in place as you pan. At most 60,000 trees are drawn per view.
 
-## Files
+## 📁 Files
 
 | File | What it does |
 |---|---|
@@ -60,20 +79,21 @@ so they stay in place as you pan. At most 60,000 trees are drawn per view.
 | `coords.js` | DD / DMS coordinate formatting |
 | `geocode.js` | Place search and reverse lookup, Photon with Nominatim fallback |
 | `fonts.js` | Label font pairings and Fontsource loading |
+| `favicon.svg`, `apple-touch-icon.png`, `og.jpg` | Browser icon, home-screen icon, social share image (1200 × 630) |
 | `docs/` | Design spec, implementation plan |
 
 To add a theme, add an entry to `themes` in `style.js` with the same keys as the others.
 To add a font pairing, add an entry to `fontPairs` in `fonts.js`; the font must be on Fontsource.
 
-## Test
+## ✅ Tests
 
 ```bash
 node --test
 ```
 
-Covers tree scattering (inside-only, stable across tile splits, holes, cap) and coordinate formatting.
+Covers tree scattering (inside-only, stable across tile splits, holes, cap), coordinate formatting and Nominatim result parsing.
 
-## Known limits
+## ⚠️ Known limits
 
 - The right-drag reversal hooks into MapLibre internals (pinned to 5.24 behaviour). Check it after a MapLibre upgrade.
 - MapLibre is loaded from `unpkg.com/maplibre-gl@5`, so a newer 5.x may load.
