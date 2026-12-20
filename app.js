@@ -13,7 +13,7 @@ const ATTRIBUTION = '© OpenStreetMap contributors · OpenFreeMap';
 const map = new maplibregl.Map({
   container: mapEl,
   style,
-  center: [101.7116, 3.1579], // KLCC, Kuala Lumpur
+  center: [106.8229, -6.2000], // Thamrin-Sudirman, Jakarta
   zoom: 15.5,
   pitch: 60,
   bearing: -20,
