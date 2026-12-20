@@ -113,6 +113,9 @@ export const style = {
     'dem-hillshade': DEM, // MapLibre renders better with separate sources for terrain and hillshade
   },
   terrain: { source: 'dem', exaggeration: 1 },
+  // No colour fades: with terrain on, MapLibre caches the draped layers from the fade's first
+  // frame (still the old colours) and doesn't redraw them until the camera moves.
+  transition: { duration: 0, delay: 0 },
   light: { anchor: 'viewport', color: '#ffffff', intensity: 0.35, position: [1.15, 200, 35] },
   layers,
 };
