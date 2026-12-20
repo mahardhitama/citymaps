@@ -109,7 +109,13 @@ To add a font pairing, add an entry to `fontPairs` in `fonts.js`; the font must 
 node --test
 ```
 
-Covers tree scattering (inside-only, stable across tile splits, holes, cap, tree shapes), URL state, coordinate formatting and Nominatim result parsing.
+Covers tree scattering (inside-only, stable across tile splits, holes, cap, tree shapes), URL state, coordinate formatting Nominatim result parsing and release version numbering.
+
+## 🏷️ Releases
+
+Versions use [CalVer](https://calver.org) as `YYYY.MM.MICRO`, e.g. `v2026.12.0`: year, month, then a counter
+that starts at 0 each month. Every push or merge to `main` runs the tests, tags the next version and publishes a
+GitHub release with generated notes (`.github/workflows/release.yml`). Nothing to do by hand.
 
 ## ⚠️ Known limits
 
