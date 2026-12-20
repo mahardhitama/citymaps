@@ -60,6 +60,14 @@
     aside button.mini:hover { background: #d2dde3; }
     aside button.mini:active { background: #c3d1d8; }
     aside button.mini:focus-visible { outline: 2px solid #2c4656; outline-offset: 1px; }
+    .brand {
+      margin: 0 0 4px; padding-bottom: 12px; border-bottom: 1px solid #e3e3e0;
+      font: 400 26px/1 "Geist Serif", Georgia, serif; letter-spacing: 0.14em; text-transform: uppercase; color: #243a49;
+    }
+    .brand span {
+      display: block; margin-top: 6px; font: 500 10px/1 "Geist Sans", system-ui, sans-serif;
+      letter-spacing: 0.22em; color: #56697a;
+    }
     #search { position: relative; }
     #results {
       position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px 0; list-style: none;
@@ -93,6 +101,7 @@
 </head>
 <body>
   <aside>
+    <h1 class="brand">Citymaps<span>3D wall-art maps</span></h1>
     <form id="search" autocomplete="off">
       <label>Place<input name="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" placeholder="Search a city or landmark"></label>
       <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
