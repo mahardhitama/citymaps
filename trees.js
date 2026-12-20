@@ -61,7 +61,7 @@ function bbox(ring) {
 }
 
 // polygons: array of GeoJSON Polygon coordinates ([outer, ...holes]) in lng/lat.
-// exclude: polygons in the same form where no tree may stand (water: ponds inside parks aren't holes in OSM).
+// exclude: polygons in the same form where no tree may stand (water, buildings: ponds and pavilions inside parks aren't holes in OSM).
 // max counts trees (default 20k detailed, 60k simple); a detailed tree is 4 features. count = trees placed.
 export function scatterTrees(polygons, { cell = 9, detail = true, max = detail ? 20000 : 60000, exclude = [] } = {}) {
   const dLat = cell / M_PER_DEG;
@@ -80,9 +80,11 @@ export function scatterTrees(polygons, { cell = 9, detail = true, max = detail ?
         if (seen.has(key) || rand(i, j, 1) < 0.2) continue; // 20% gaps so canopies read as clumps
         const lng = (i + rand(i, j, 2)) * dLng, lat = (j + rand(i, j, 3)) * dLat;
         if (!inPolygon([lng, lat], rings) || excluded(lng, lat)) continue;
+        const parts = tree(lng, lat, rand(i, j, 4), rand(i, j, 6) < 0.25, rand(i, j, 5) < 0.5 ? 0 : 1, rand(i, j, 7) * Math.PI, detail);
+        // The whole crown must clear exclusions, or canopies overhang building walls and pond edges.
+        if (holes.length && parts.some((f) => f.geometry.coordinates[0].some(([x, y]) => excluded(x, y)))) continue;
         seen.add(key);
-        const s = rand(i, j, 4);
-        features.push(...tree(lng, lat, s, rand(i, j, 6) < 0.25, rand(i, j, 5) < 0.5 ? 0 : 1, rand(i, j, 7) * Math.PI, detail));
+        features.push(...parts);
         if (++count >= max) return { type: 'FeatureCollection', features, count };
       }
     }

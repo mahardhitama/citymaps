@@ -261,7 +261,7 @@ map.on('idle', () => {
   const rendered = (opts) => (on ? map.queryRenderedFeatures(opts) : []).flatMap((f) =>
     f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []);
   const detail = map.getZoom() >= 15, max = detail ? 20000 : 60000; // shaped trees up close, simple blocks further out
-  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water'] }) });
+  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water', 'buildings'] }) });
   map.getSource('trees').setData(trees);
   status(trees.count >= max ? `Tree cap reached (${max / 1000}k); zoom in for full cover.` : '');
 });
