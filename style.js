@@ -58,7 +58,7 @@ const paintFor = (t) => ({
   'roads-motorway': ['line-color', t.motorway],
   rail: ['line-color', t.rail],
   buildings: ['fill-extrusion-color', t.building],
-  trees: ['fill-extrusion-color', ['match', ['get', 'shade'], 0, t.tree[0], t.tree[1]]],
+  trees: ['fill-extrusion-color', ['case', ['==', ['get', 'part'], 0], t.shade, ['match', ['get', 'shade'], 0, t.tree[0], t.tree[1]]]],
   hillshade: ['hillshade-shadow-color', t.shade],
 });
 
@@ -79,7 +79,7 @@ const layers = [
   fill('wood', 'landcover', ['==', ['get', 'class'], 'wood']),
   fill('park', 'park'),
   {
-    id: 'hillshade', type: 'hillshade', source: 'dem-hillshade',
+    id: 'hillshade', type: 'hillshade', source: 'dem-hillshade', layout: { visibility: 'none' }, // off by default; app.js toggles it
     paint: { 'hillshade-exaggeration': 0.35, 'hillshade-highlight-color': 'rgba(255,255,255,0.25)', 'hillshade-accent-color': 'rgba(0,0,0,0)' },
   },
   { id: 'water-halo', type: 'line', source: 'omt', 'source-layer': 'water', paint: { 'line-width': width(2, 14), 'line-blur': 4 } },
@@ -112,7 +112,6 @@ export const style = {
     dem: DEM,
     'dem-hillshade': DEM, // MapLibre renders better with separate sources for terrain and hillshade
   },
-  terrain: { source: 'dem', exaggeration: 1 },
   // No colour fades: with terrain on, MapLibre caches the draped layers from the fade's first
   // frame (still the old colours) and doesn't redraw them until the camera moves.
   transition: { duration: 0, delay: 0 },

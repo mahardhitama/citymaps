@@ -34,18 +34,23 @@ Then open <http://localhost:5173>. Pushes to `main` deploy to Vercel automatical
 
 ## 🗺️ Using it
 
+- **Share link:** the URL hash holds the view and every setting, so reloading or sharing restores the exact map.
+  *Copy link* puts it on the clipboard.
+- **Surprise me:** flies to a random landmark city (Manhattan, Paris, Hong Kong, Rio, Cape Town…).
+- **Live labels:** the title, subtitle and attribution are drawn on the frame exactly as they will print.
+- **Keyboard:** `/` search, `O` orbit, `Ctrl`/`⌘`+`E` export.
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
   If Photon is down, suggestions stop but Enter still searches (via Nominatim).
 - **Theme:** Coastal, Paper, Parchment, Pastel, Sage (default), Terracotta.
 - **Label fonts:** 8 title/subtitle pairings (Geist, Playfair, Cormorant, DM Serif, Fraunces, Bebas, Space, Josefin), previewed in their own fonts.
-- **Elevation:** 3D terrain and hillshade, 1× by default, up to 5× exaggeration. Flat cities need about 3×.
-- **Camera toolbar** (bottom of map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW.
+- **Elevation:** 3D terrain and hillshade, off by default. Exaggeration goes from 1× to 5×; flat cities need about 3×.
+- **Camera toolbar** (above the map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW; *Orbit* slowly turns the camera.
   "View from N" puts the camera north of the centre, looking south.
 - **Mouse:** drag to pan, right-drag to rotate and tilt (direction reversed from MapLibre's default), scroll to zoom.
-- **Paper / Orientation / DPI:** the map frame takes the paper's shape; the export prints exactly what is in the frame.
+- **Paper / Orientation / DPI:** the map frame takes the paper's shape; the export prints exactly what is in the frame. The output pixel size shows live under DPI, with a warning when the GPU caps it.
 - **Title / Subtitle:** optional. *Fill* puts in the city and country at the map centre, or its coordinates.
   *DD* / *DMS* switches the coordinate format.
-- **Export PNG:** renders the frame offscreen at the chosen size and opens it in a fullscreen preview with size and DPI; click **Download PNG** to save it, or Esc to close.
+- **Export PNG:** renders the frame offscreen at the chosen size and opens it in a fullscreen preview with size and DPI; click **Download PNG** to save it, **Copy image** / **Share…** where the browser supports it, or Esc to close.
 
 ### 🖨️ Print size limit
 
@@ -66,7 +71,9 @@ Exports always carry "© OpenStreetMap contributors", plus the elevation credit 
 Keep both on prints: the licences require it.
 
 Trees are not individual OSM trees. They are scattered over park and wood areas on a fixed grid,
-so they stay in place as you pan. At most 60,000 trees are drawn per view.
+so they stay in place as you pan. From zoom 15 in, each tree has a trunk and a rounded (broadleaf) or
+pointed (conifer, about 1 in 4) crown, up to 20,000 per view. Further out, where shapes are a few pixels,
+each tree is one simple block, up to 60,000 per view.
 
 ## 📁 Files
 
@@ -75,7 +82,8 @@ so they stay in place as you pan. At most 60,000 trees are drawn per view.
 | `index.html` | Page layout and sidebar |
 | `app.js` | Map setup, trees, search, title and subtitle Fill buttons, camera toolbar, export |
 | `style.js` | MapLibre style, colour themes, elevation sources |
-| `trees.js` | Tree scattering on a global jittered grid |
+| `trees.js` | Tree scattering on a global jittered grid, and tree shapes |
+| `state.js` | View and settings in the URL hash, for share links |
 | `coords.js` | DD / DMS coordinate formatting |
 | `geocode.js` | Place search and reverse lookup, Photon with Nominatim fallback |
 | `fonts.js` | Label font pairings and Fontsource loading |
@@ -101,7 +109,7 @@ To add a font pairing, add an entry to `fontPairs` in `fonts.js`; the font must 
 node --test
 ```
 
-Covers tree scattering (inside-only, stable across tile splits, holes, cap), coordinate formatting and Nominatim result parsing.
+Covers tree scattering (inside-only, stable across tile splits, holes, cap, tree shapes), URL state, coordinate formatting and Nominatim result parsing.
 
 ## ⚠️ Known limits
 
