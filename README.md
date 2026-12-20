@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://citymaps-sigma.vercel.app"><strong>Open the live app →</strong></a>
+  <a href="https://mahardhitama-citymaps.vercel.app"><strong>Open the live app →</strong></a>
 </p>
 
 <p align="center">
