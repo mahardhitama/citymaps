@@ -1,0 +1,43 @@
+# Every push or merge to main gets a CalVer release (YYYY.MM.MICRO, see scripts/next-version.mjs),
+# with notes generated from the pull requests and commits since the previous release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write # create tags and releases
+
+# One release at a time, so two quick merges can't pick the same MICRO. A newer push replaces
+# a queued one; its release still covers the skipped commit.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # all tags, to find the last MICRO
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/* # tests are ES modules without a package.json, which needs Node 22+
+
+      - name: Test
+        run: node --test
+
+      - name: Tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git tag --points-at HEAD | grep -qE '^v[0-9]{4}\.[0-9]{1,2}\.[0-9]+$'; then
+            echo "This commit is already released."
+            exit 0
+          fi
+          tag=$(git tag -l | node scripts/next-version.mjs)
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Citymaps ${tag#v}" --generate-notes
