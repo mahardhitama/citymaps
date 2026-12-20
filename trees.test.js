@@ -6,7 +6,7 @@ import { scatterTrees, inPolygon } from './trees.js';
 const [x0, y0, x1, y1] = [101.71, 3.155, 101.712, 3.157];
 const sq = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d], [a, b]];
 const whole = [sq(x0, y0, x1, y1)];
-const centre = (f) => f.geometry.coordinates[0].slice(0, 8).reduce((s, p) => [s[0] + p[0] / 8, s[1] + p[1] / 8], [0, 0]);
+const centre = (f) => { const r = f.geometry.coordinates[0].slice(0, -1); return r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]); };
 
 test('trees only inside polygon, deterministic', () => {
   const a = scatterTrees([whole]);
@@ -29,5 +29,21 @@ test('no trees in holes', () => {
 });
 
 test('respects max', () => {
-  assert.equal(scatterTrees([whole], { max: 10 }).features.length, 10);
+  const t = scatterTrees([whole], { max: 10 });
+  assert.equal(t.count, 10);
+  assert.equal(t.features.length, 40); // trunk + 3 crown tiers each
+});
+
+test('simple trees are one feature each', () => {
+  const t = scatterTrees([whole], { detail: false, max: 10 });
+  assert.equal(t.features.length, 10);
+  assert.ok(t.features.every((f) => f.properties.part === 1));
+});
+
+test('trunk under crown, tiers stacked without gaps', () => {
+  const f = scatterTrees([whole], { max: 1 }).features.map((x) => x.properties);
+  assert.equal(f[0].part, 0);
+  assert.equal(f[0].b, 0);
+  assert.ok(f[0].h > f[1].b); // trunk reaches into the crown
+  for (let k = 2; k < f.length; k++) assert.equal(f[k].b, f[k - 1].h);
 });

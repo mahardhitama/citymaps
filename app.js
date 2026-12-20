@@ -3,6 +3,7 @@ import { scatterTrees } from './trees.js';
 import { formatCoords } from './coords.js';
 import { fontPairs, cssFont, linkFonts } from './fonts.js';
 import { searchPlaces, placeName } from './geocode.js';
+import { encodeState, decodeState } from './state.js';
 
 const $ = (id) => document.getElementById(id);
 const mapEl = $('map');
@@ -10,17 +11,29 @@ const status = (msg) => ($('status').textContent = msg);
 const searchStatus = (msg) => ($('search-status').textContent = msg);
 const ATTRIBUTION = '© OpenStreetMap contributors · OpenFreeMap';
 
+// A shared link (#map=…&theme=…) restores the exact view and settings; see state.js.
+const init = decodeState(location.hash);
+const setIf = (id, v) => { if (v !== undefined) $(id).value = v; };
+if ([...$('paper').options].some((o) => o.value === init.paper)) $('paper').value = init.paper;
+if (init.orient === 'portrait' || init.orient === 'landscape') $('orient').value = init.orient;
+setIf('dpi', init.dpi);
+setIf('exag', init.exag);
+setIf('title', init.title);
+setIf('subtitle', init.sub);
+if (init.elev) $('elev').checked = true;
+
 const map = new maplibregl.Map({
   container: mapEl,
   style,
-  center: [106.8272, -6.1754], // Monas (National Monument), Jakarta
-  zoom: 15.5,
-  pitch: 60,
-  bearing: -20,
+  center: init.lat !== undefined ? [init.lon, init.lat] : [106.8272, -6.1754], // default: Monas (National Monument), Jakarta
+  zoom: init.zoom ?? 15.5,
+  pitch: init.pitch ?? 60,
+  bearing: init.bearing ?? -20,
   maxPitch: 85,
   attributionControl: { compact: true },
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+map.addControl(new maplibregl.GeolocateControl({ fitBoundsOptions: { maxZoom: 15.5 } }));
 // Compact attribution starts expanded; collapse it to the (i) button.
 map.once('load', () => mapEl.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
 
@@ -45,7 +58,7 @@ for (const [h, key] of [[map.dragRotate._mouseRotate, 'bearingDelta'], [map.drag
 }
 
 // Theme picker: each button previews the theme's ground, buildings, park, water and main roads.
-let theme = themes.sage;
+let theme = themes[init.theme] ?? themes.sage;
 for (const [key, t] of Object.entries(themes)) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -59,13 +72,14 @@ for (const [key, t] of Object.entries(themes)) {
     theme = t;
     if (ready) applyTheme(map, t);
     for (const b of $('themes').querySelectorAll('button')) b.setAttribute('aria-pressed', b === btn);
+    drawOverlay();
   });
   $('themes').append(btn);
 }
 
 // Font pairing picker: each button previews its title and subtitle faces.
 linkFonts();
-let fontPair = fontPairs.geist;
+let fontPair = fontPairs[init.font] ?? fontPairs.geist;
 for (const [key, p] of Object.entries(fontPairs)) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -79,6 +93,7 @@ for (const [key, p] of Object.entries(fontPairs)) {
   btn.addEventListener('click', () => {
     fontPair = p;
     for (const b of $('fonts').querySelectorAll('button')) b.setAttribute('aria-pressed', b === btn);
+    drawOverlay();
   });
   $('fonts').append(btn);
 }
@@ -89,6 +104,7 @@ const toolButton = (label, title, onClick) => Object.assign(document.createEleme
 // Remember picked targets so a direction click doesn't cut a running tilt short (and vice versa).
 let target = null;
 const ease = (change) => {
+  stopOrbit();
   target = { pitch: map.getPitch(), bearing: map.getBearing(), ...target, ...change };
   map.easeTo({ ...target, duration: 800 });
 };
@@ -106,11 +122,38 @@ function syncToolbar() {
 map.on('moveend', syncToolbar);
 map.on('load', syncToolbar);
 
+// Orbit: a slow turntable for previewing the 3D scene. Any drag, key or toolbar pick stops it.
+// Runs as chained 90° linear eases on MapLibre's own animation loop: per-frame setBearing fired
+// moveend every frame, which re-synced the toolbar and re-armed the hash save 60 times a second.
+let orbiting = false, orbitGen = 0;
+function stopOrbit() {
+  if (!orbiting) return;
+  orbiting = false;
+  orbitGen++;
+  map.stop(true); // true: keep a drag that is just starting
+  $('orbit').setAttribute('aria-pressed', false);
+}
+function orbitStep(gen) {
+  if (!orbiting || gen !== orbitGen) return;
+  map.easeTo({ bearing: map.getBearing() + 90, duration: 22500, easing: (t) => t }); // ~4°/s, a full turn in 90 s
+  map.once('moveend', () => orbitStep(gen));
+}
+function toggleOrbit() {
+  if (orbiting) return stopOrbit();
+  target = null;
+  orbiting = true;
+  $('orbit').setAttribute('aria-pressed', true);
+  orbitStep(++orbitGen);
+}
+$('orbit').addEventListener('click', toggleOrbit);
+map.on('movestart', (e) => { if (e.originalEvent) stopOrbit(); });
+
 // Elevation: 3D terrain + hillshade, sharing the 'dem' source.
 function updateTerrain() {
   const on = $('elev').checked, exaggeration = +$('exag').value;
   $('exag-out').textContent = exaggeration + '×';
   $('exag').disabled = !on;
+  drawOverlay(); // attribution line gains or loses the DEM credit
   if (!ready) return; // the first 'load' applies the current controls
   map.setTerrain(on ? { source: 'dem', exaggeration } : null);
   map.setLayoutProperty('hillshade', 'visibility', on ? 'visible' : 'none');
@@ -129,13 +172,75 @@ function paperInches() {
 function fitFrame() {
   const [w, h] = paperInches();
   const box = mapEl.closest('main');
-  const s = Math.min((box.clientWidth - 48) / w, (box.clientHeight - 48) / h);
+  const pad = innerWidth <= 720 ? 16 : 48;
+  const s = Math.min((box.clientWidth - pad) / w, (box.clientHeight - document.querySelector('.toolbar').offsetHeight - 12 - pad) / h);
   mapEl.style.width = Math.floor(w * s) + 'px';
   mapEl.style.height = Math.floor(h * s) + 'px';
   map.resize();
+  drawOverlay();
+  updateSize();
 }
 ['paper', 'orient'].forEach((id) => $(id).addEventListener('change', fitFrame));
 addEventListener('resize', fitFrame);
+
+// Largest canvas the GPU can render; probed once.
+let maxPxCache;
+function gpuMax() {
+  if (maxPxCache) return maxPxCache;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) throw new Error('WebGL2 is not available in this browser');
+  maxPxCache = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return maxPxCache;
+}
+const clampDpi = () => Math.min(600, Math.max(72, Math.round(+$('dpi').value) || 300));
+
+// Live output size under the DPI field, with the GPU cap the export will hit.
+function updateSize() {
+  const [w, h] = paperInches(), dpi = clampDpi();
+  let max;
+  try { max = gpuMax(); } catch { max = Infinity; }
+  const k = Math.min(1, max / (w * dpi), max / (h * dpi));
+  const el = $('size');
+  el.textContent = `${Math.round(w * dpi * k)} × ${Math.round(h * dpi * k)} px` +
+    (k < 1 ? ` · GPU cap: ${Math.floor(dpi * k)} dpi` : ` · ${(w * 2.54).toFixed(1)} × ${(h * 2.54).toFixed(1)} cm`);
+  el.classList.toggle('warn', k < 1);
+}
+$('dpi').addEventListener('input', updateSize);
+$('dpi').addEventListener('change', () => { $('dpi').value = clampDpi(); updateSize(); });
+
+// On-screen labels: the same drawing code as the export, at screen size, so the frame is WYSIWYG.
+const overlay = $('labels');
+let overlaySeq = 0;
+async function drawOverlay() {
+  const n = ++overlaySeq;
+  await loadLabelFonts();
+  if (n !== overlaySeq) return; // a newer redraw started while fonts loaded
+  const dpr = devicePixelRatio || 1;
+  overlay.width = Math.round(mapEl.clientWidth * dpr);
+  overlay.height = Math.round(mapEl.clientHeight * dpr);
+  const ctx = overlay.getContext('2d');
+  paintLabels(ctx, overlay.width, overlay.height);
+}
+for (const id of ['title', 'subtitle']) $(id).addEventListener('input', drawOverlay);
+
+// Settings and view live in the URL hash (debounced: Safari throttles replaceState).
+let saveTimer;
+function currentHash() {
+  const c = map.getCenter();
+  return encodeState({
+    zoom: map.getZoom(), lat: c.lat, lon: c.lng, bearing: map.getBearing(), pitch: map.getPitch(),
+    theme: Object.keys(themes).find((k) => themes[k] === theme), font: Object.keys(fontPairs).find((k) => fontPairs[k] === fontPair),
+    paper: $('paper').value, orient: $('orient').value, dpi: clampDpi(), exag: +$('exag').value, elev: $('elev').checked,
+    title: $('title').value.trim(), sub: $('subtitle').value.trim(),
+  });
+}
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => history.replaceState(null, '', currentHash()), 300);
+}
+map.on('moveend', saveState);
+for (const ev of ['input', 'change', 'click']) document.querySelector('aside').addEventListener(ev, saveState);
 fitFrame();
 
 // Trees: rebuilt from rendered park/wood polygons whenever the view settles somewhere new.
@@ -149,9 +254,10 @@ map.on('idle', () => {
   lastView = view;
   const polygons = map.getZoom() < 13.5 ? [] : map.queryRenderedFeatures({ layers: ['park', 'wood'] }).flatMap((f) =>
     f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []);
-  trees = scatterTrees(polygons);
+  const detail = map.getZoom() >= 15, max = detail ? 20000 : 60000; // shaped trees up close, simple blocks further out
+  trees = scatterTrees(polygons, { detail, max });
   map.getSource('trees').setData(trees);
-  status(trees.features.length >= 60000 ? 'Tree cap reached (60k); zoom in for full cover.' : '');
+  status(trees.count >= max ? `Tree cap reached (${max / 1000}k); zoom in for full cover.` : '');
 });
 
 // Place search UI. Providers and the Nominatim fallback live in geocode.js.
@@ -197,17 +303,75 @@ function pick(i) {
   const [lon, lat] = f.geometry.coordinates;
   map.flyTo({ center: [lon, lat], zoom: 15.5 });
   input.value = f.properties.name || detail(f.properties);
-  if (!$('title').value) $('title').value = input.value;
+  autoFillTitle(input.value);
   if (!$('subtitle').value) fillCoords(lat, lon);
   hits = [];
   render();
 }
+
+// Search fills the title, but never overwrites one the user typed.
+let autoTitle = null;
+function autoFillTitle(name) {
+  const cur = $('title').value;
+  if (cur && cur !== autoTitle) return;
+  $('title').value = autoTitle = name;
+  drawOverlay();
+}
+
+// Surprise me: landmark cities that look good tilted in 3D. [name, lon, lat, zoom, bearing]
+const LANDMARKS = [
+  // Americas
+  ['Manhattan, New York', -73.9855, 40.758, 15, 30], ['San Francisco', -122.4, 37.79, 14.6, -20], ['Chicago', -87.6298, 41.8819, 15.2, 90],
+  ['Toronto', -79.3871, 43.6426, 15, -60], ['Vancouver', -123.1207, 49.2827, 14.6, 150], ['Seattle', -122.3493, 47.6205, 14.8, -140],
+  ['Las Vegas', -115.1728, 36.1147, 15, 70], ['Mexico City', -99.1332, 19.4326, 15.2, 10], ['Rio de Janeiro', -43.1566, -22.9486, 14, -60],
+  ['Buenos Aires', -58.3816, -34.6037, 15.2, 40],
+  // Europe
+  ['London', -0.1246, 51.5007, 15.3, -110], ['Paris', 2.2945, 48.8584, 15.3, -40], ['Rome', 12.4922, 41.8902, 15.5, 60],
+  ['Venice', 12.3358, 45.4372, 15.5, 0], ['Barcelona', 2.1744, 41.4036, 15.3, 45], ['Madrid', -3.7038, 40.4168, 15.4, -30],
+  ['Lisbon', -9.1393, 38.7107, 15, 170], ['Amsterdam', 4.8936, 52.3731, 15.4, 20], ['Berlin', 13.3777, 52.5163, 15.3, -80],
+  ['Prague', 14.4213, 50.0875, 15.5, 110], ['Vienna', 16.3731, 48.2085, 15.5, -20], ['Budapest', 19.0457, 47.5071, 15, -100],
+  ['Athens', 23.7257, 37.9715, 15.3, 30], ['Istanbul', 28.9802, 41.0086, 15.3, 120], ['Moscow', 37.6208, 55.7539, 15.2, 160],
+  // Africa and Middle East
+  ['Cairo', 31.1342, 29.9792, 14.6, 45], ['Cape Town', 18.4241, -33.9249, 13.6, 200], ['Dubai', 55.2744, 25.1972, 15, -30],
+  // Asia and Oceania
+  ['Mumbai', 72.8347, 18.922, 15, -50], ['Bangkok', 100.4913, 13.75, 15.3, 20], ['Kuala Lumpur', 101.7117, 3.1579, 15.3, -160],
+  ['Singapore', 103.8598, 1.2834, 15.3, -150], ['Jakarta', 106.8272, -6.1754, 15.5, -20], ['Hong Kong', 114.1588, 22.281, 14.8, 160],
+  ['Shanghai', 121.4997, 31.2397, 14.8, -70], ['Taipei', 121.5654, 25.034, 15, 30], ['Seoul', 126.978, 37.5665, 15, 0],
+  ['Tokyo', 139.7005, 35.6595, 15.5, 20], ['Kyoto', 135.7681, 35.0116, 15, -40], ['Sydney', 151.2153, -33.8568, 15, -120],
+  ['Melbourne', 144.9631, -37.8136, 15.2, 60],
+];
+let lastLandmark = -1;
+$('surprise').addEventListener('click', () => {
+  let i;
+  do i = Math.floor(Math.random() * LANDMARKS.length); while (i === lastLandmark);
+  lastLandmark = i;
+  const [name, lon, lat, zoom, bearing] = LANDMARKS[i];
+  stopOrbit();
+  target = null;
+  map.flyTo({ center: [lon, lat], zoom, bearing, pitch: 60, duration: 4000 });
+  input.value = name;
+  $('title').value = autoTitle = name; // Surprise always relabels; search keeps a typed title
+  fillCoords(lat, lon);
+  searchStatus('');
+});
+
+$('copy-link').addEventListener('click', async () => {
+  clearTimeout(saveTimer);
+  history.replaceState(null, '', currentHash());
+  try {
+    await navigator.clipboard.writeText(location.href);
+    status('Link copied. It opens this exact view and settings.');
+  } catch {
+    status('Copy failed; copy the address bar instead.');
+  }
+});
 
 // Subtitle coordinates. Switching format rewrites the subtitle only if it still holds filled-in coords.
 let coordFormat = 'DD', filled = null;
 function fillCoords(lat, lon) {
   filled = { lat, lon, text: formatCoords(lat, lon, coordFormat) };
   $('subtitle').value = filled.text;
+  drawOverlay();
 }
 $('fill-subtitle').addEventListener('click', () => {
   const c = map.getCenter();
@@ -228,6 +392,7 @@ $('fill-title').addEventListener('click', async () => {
     const name = await placeName(c.lat, c.lng);
     if (!name) return status('No place found here.');
     $('title').value = name;
+    drawOverlay();
     status('');
   } catch (err) {
     status('Place lookup failed: ' + err.message);
@@ -262,6 +427,8 @@ $('search').addEventListener('submit', async (e) => {
 $('export').addEventListener('click', async () => {
   const btn = $('export');
   btn.disabled = true;
+  btn.setAttribute('aria-busy', true);
+  stopOrbit();
   try {
     await exportPng();
   } catch (err) {
@@ -269,15 +436,27 @@ $('export').addEventListener('click', async () => {
     status('Export failed: ' + err.message);
   } finally {
     btn.disabled = false;
+    btn.removeAttribute('aria-busy');
   }
+});
+
+// Shortcuts: / search, O orbit, Ctrl/Cmd+E export. Plain keys are ignored while typing.
+addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
+    e.preventDefault();
+    if (!$('export').disabled && !$('preview').open) $('export').click();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable]') || $('preview').open) return;
+  if (e.key === '/') { e.preventDefault(); input.focus(); input.select(); }
+  else if (e.key.toLowerCase() === 'o') toggleOrbit();
 });
 
 async function exportPng() {
   const [wIn, hIn] = paperInches();
-  const dpi = Math.max(72, +$('dpi').value || 300);
+  const dpi = clampDpi();
   const cssW = mapEl.clientWidth, cssH = mapEl.clientHeight;
-  const gl = document.createElement('canvas').getContext('webgl2');
-  const maxPx = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  const maxPx = gpuMax();
   const want = wIn * dpi / cssW;
   const ratio = Math.min(want, maxPx / cssW, maxPx / cssH);
   const effDpi = Math.round(ratio * cssW / wIn);
@@ -302,7 +481,8 @@ async function exportPng() {
     const out = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
     const ctx = out.getContext('2d');
     ctx.drawImage(src, 0, 0);
-    await drawLabels(ctx, out.width, out.height);
+    await loadLabelFonts();
+    paintLabels(ctx, out.width, out.height);
     const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
     if (!blob) throw new Error('canvas too large to encode');
     const name = ($('title').value.trim() || 'citymap').replace(/[^\w-]+/g, '-');
@@ -316,7 +496,10 @@ async function exportPng() {
 }
 
 // Export preview dialog; the blob URL lives until the dialog closes.
+let previewBlob = null, previewName = '';
 function openPreview(blob, filename, info) {
+  previewBlob = blob;
+  previewName = filename;
   const url = URL.createObjectURL(blob);
   $('preview-img').src = url;
   Object.assign($('preview-download'), { href: url, download: filename });
@@ -327,6 +510,28 @@ $('preview-close').addEventListener('click', () => $('preview').close());
 $('preview').addEventListener('close', () => {
   URL.revokeObjectURL($('preview-img').src);
   $('preview-img').removeAttribute('src');
+  previewBlob = null;
+  $('export').focus();
+});
+// Copy and Share appear only where the browser supports them for PNG files.
+$('preview-copy').hidden = !(window.ClipboardItem && navigator.clipboard?.write);
+$('preview-copy').addEventListener('click', async (e) => {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': previewBlob })]);
+    e.target.textContent = 'Copied';
+  } catch {
+    e.target.textContent = 'Copy failed';
+  }
+  setTimeout(() => (e.target.textContent = 'Copy image'), 2000);
+});
+$('preview-share').hidden = !navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] });
+$('preview-share').addEventListener('click', async () => {
+  const file = new File([previewBlob], previewName, { type: 'image/png' });
+  try {
+    await navigator.share({ files: [file], title: $('title').value.trim() || 'Citymap' });
+  } catch (err) {
+    if (err.name !== 'AbortError') status('Share failed: ' + err.message);
+  }
 });
 
 // Centred label line in face f, shrunk to fit 90% of the width.
@@ -340,12 +545,16 @@ function drawLine(ctx, text, f, px, x, y, maxW) {
   ctx.letterSpacing = '0px';
 }
 
-async function drawLabels(ctx, W, H) {
+// Canvas won't trigger webfont loading itself; fetch before drawing or it falls back silently.
+function loadLabelFonts() {
+  const { title: tf, sub: sf } = fontPair;
+  return Promise.all([document.fonts.load(cssFont(tf, 16), $('title').value.trim() || 'A'), document.fonts.load(cssFont(sf, 16), $('subtitle').value.trim() || 'A')]);
+}
+
+function paintLabels(ctx, W, H) {
   const title = $('title').value.trim(), sub = $('subtitle').value.trim();
   const u = Math.min(W, H) / 100;
   const { title: tf, sub: sf } = fontPair;
-  // Canvas won't trigger webfont loading itself; fetch before drawing or it falls back silently.
-  await Promise.all([document.fonts.load(cssFont(tf, 16), title || 'A'), document.fonts.load(cssFont(sf, 16))]);
   if (title || sub) {
     const band = u * (sub ? 16 : 12);
     const g = ctx.createLinearGradient(0, H - band * 1.6, 0, H);
