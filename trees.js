@@ -51,19 +51,27 @@ function tree(lng, lat, s, conifer, shade, rot, detail) {
   return parts.map(({ props, coords }) => ({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: coords } }));
 }
 
+function bbox(ring) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of ring) {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+  }
+  return [minX, minY, maxX, maxY];
+}
+
 // polygons: array of GeoJSON Polygon coordinates ([outer, ...holes]) in lng/lat.
+// exclude: polygons in the same form where no tree may stand (water: ponds inside parks aren't holes in OSM).
 // max counts trees (default 20k detailed, 60k simple); a detailed tree is 4 features. count = trees placed.
-export function scatterTrees(polygons, { cell = 9, detail = true, max = detail ? 20000 : 60000 } = {}) {
+export function scatterTrees(polygons, { cell = 9, detail = true, max = detail ? 20000 : 60000, exclude = [] } = {}) {
   const dLat = cell / M_PER_DEG;
   const seen = new Set();
   const features = [];
+  const holes = exclude.map((rings) => [bbox(rings[0]), rings]);
+  const excluded = (x, y) => holes.some(([[a, b, c, d], rings]) => x >= a && x <= c && y >= b && y <= d && inPolygon([x, y], rings));
   let count = 0;
   for (const rings of polygons) {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const [x, y] of rings[0]) {
-      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    }
+    const [minX, minY, maxX, maxY] = bbox(rings[0]);
     for (let j = Math.floor(minY / dLat) - 1; j <= Math.ceil(maxY / dLat); j++) {
       // Column width depends only on the row, keeping the grid global.
       const dLng = cell / (M_PER_DEG * Math.cos((j * dLat * Math.PI) / 180));
@@ -71,7 +79,7 @@ export function scatterTrees(polygons, { cell = 9, detail = true, max = detail ?
         const key = i + ',' + j;
         if (seen.has(key) || rand(i, j, 1) < 0.2) continue; // 20% gaps so canopies read as clumps
         const lng = (i + rand(i, j, 2)) * dLng, lat = (j + rand(i, j, 3)) * dLat;
-        if (!inPolygon([lng, lat], rings)) continue;
+        if (!inPolygon([lng, lat], rings) || excluded(lng, lat)) continue;
         seen.add(key);
         const s = rand(i, j, 4);
         features.push(...tree(lng, lat, s, rand(i, j, 6) < 0.25, rand(i, j, 5) < 0.5 ? 0 : 1, rand(i, j, 7) * Math.PI, detail));

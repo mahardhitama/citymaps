@@ -47,3 +47,11 @@ test('trunk under crown, tiers stacked without gaps', () => {
   assert.ok(f[0].h > f[1].b); // trunk reaches into the crown
   for (let k = 2; k < f.length; k++) assert.equal(f[k].b, f[k - 1].h);
 });
+
+test('no trees inside excluded polygons (ponds in a park)', () => {
+  const pond = sq(x0 + 0.0005, y0 + 0.0005, x0 + 0.0015, y0 + 0.0015);
+  const t = scatterTrees([whole], { exclude: [[pond]] });
+  assert.ok(t.count > 0);
+  for (const f of t.features) assert.ok(!inPolygon(centre(f), [pond]));
+  assert.ok(t.count < scatterTrees([whole]).count);
+});

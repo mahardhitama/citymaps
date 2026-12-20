@@ -21,6 +21,7 @@ setIf('exag', init.exag);
 setIf('title', init.title);
 setIf('subtitle', init.sub);
 if (init.elev) $('elev').checked = true;
+if (init.trees) $('trees').checked = true;
 
 const map = new maplibregl.Map({
   container: mapEl,
@@ -220,8 +221,10 @@ async function drawOverlay() {
   overlay.width = Math.round(mapEl.clientWidth * dpr);
   overlay.height = Math.round(mapEl.clientHeight * dpr);
   const ctx = overlay.getContext('2d');
+  paintHaze(ctx, overlay.width, overlay.height);
   paintLabels(ctx, overlay.width, overlay.height);
 }
+map.on('pitchend', drawOverlay); // haze strength follows pitch
 for (const id of ['title', 'subtitle']) $(id).addEventListener('input', drawOverlay);
 
 // Settings and view live in the URL hash (debounced: Safari throttles replaceState).
@@ -231,7 +234,7 @@ function currentHash() {
   return encodeState({
     zoom: map.getZoom(), lat: c.lat, lon: c.lng, bearing: map.getBearing(), pitch: map.getPitch(),
     theme: Object.keys(themes).find((k) => themes[k] === theme), font: Object.keys(fontPairs).find((k) => fontPairs[k] === fontPair),
-    paper: $('paper').value, orient: $('orient').value, dpi: clampDpi(), exag: +$('exag').value, elev: $('elev').checked,
+    paper: $('paper').value, orient: $('orient').value, dpi: clampDpi(), exag: +$('exag').value, elev: $('elev').checked, trees: $('trees').checked,
     title: $('title').value.trim(), sub: $('subtitle').value.trim(),
   });
 }
@@ -243,22 +246,27 @@ map.on('moveend', saveState);
 for (const ev of ['input', 'change', 'click']) document.querySelector('aside').addEventListener(ev, saveState);
 fitFrame();
 
-// Trees: rebuilt from rendered park/wood polygons whenever the view settles somewhere new.
+// Trees: rebuilt from rendered wood and city-park polygons whenever the view settles somewhere new.
+// Not the 'park' source-layer: it holds protected-area boundaries (heritage zones, reserves) that span rivers and streets.
+const TREE_FILTER = ['any', ['==', ['get', 'class'], 'wood'], ['==', ['get', 'subclass'], 'park']];
 let trees = { type: 'FeatureCollection', features: [] };
 let lastView = '';
 map.on('idle', () => {
   const c = map.getCenter();
-  const view = [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), mapEl.clientWidth, mapEl.clientHeight]
-    .map((v) => v.toFixed(5)).join();
+  const view = [c.lng, c.lat, map.getZoom(), map.getBearing(), map.getPitch(), mapEl.clientWidth, mapEl.clientHeight, $('trees').checked]
+    .map((v) => (typeof v === 'number' ? v.toFixed(5) : v)).join();
   if (view === lastView) return;
   lastView = view;
-  const polygons = map.getZoom() < 13.5 ? [] : map.queryRenderedFeatures({ layers: ['park', 'wood'] }).flatMap((f) =>
+  const on = $('trees').checked && map.getZoom() >= 13.5;
+  const rendered = (opts) => (on ? map.queryRenderedFeatures(opts) : []).flatMap((f) =>
     f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []);
   const detail = map.getZoom() >= 15, max = detail ? 20000 : 60000; // shaped trees up close, simple blocks further out
-  trees = scatterTrees(polygons, { detail, max });
+  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water'] }) });
   map.getSource('trees').setData(trees);
   status(trees.count >= max ? `Tree cap reached (${max / 1000}k); zoom in for full cover.` : '');
 });
+
+$('trees').addEventListener('input', () => map.triggerRepaint()); // the next 'idle' rebuilds (or clears) them
 
 // Place search UI. Providers and the Nominatim fallback live in geocode.js.
 const input = $('search').q, list = $('results');
@@ -399,6 +407,14 @@ $('fill-title').addEventListener('click', async () => {
   }
 });
 
+// First visit or a link without labels: start with the place and coordinates in view.
+// The title goes through autoFillTitle, so a later search can still relabel it and a typed title wins.
+if (!$('subtitle').value) $('fill-subtitle').click();
+if (!$('title').value) {
+  const c = map.getCenter();
+  placeName(c.lat, c.lng).then((name) => { if (name) { autoFillTitle(name); saveState(); } }).catch(() => {}); // labels are optional; stay quiet
+}
+
 input.addEventListener('input', () => {
   clearTimeout(timer);
   ctrl?.abort();
@@ -481,6 +497,8 @@ async function exportPng() {
     const out = Object.assign(document.createElement('canvas'), { width: src.width, height: src.height });
     const ctx = out.getContext('2d');
     ctx.drawImage(src, 0, 0);
+    paintHaze(ctx, out.width, out.height);
+    paperFinish(ctx, out.width, out.height);
     await loadLabelFonts();
     paintLabels(ctx, out.width, out.height);
     const blob = await new Promise((r) => out.toBlob(r, 'image/png'));
@@ -549,6 +567,28 @@ function drawLine(ctx, text, f, px, x, y, maxW) {
 function loadLabelFonts() {
   const { title: tf, sub: sf } = fontPair;
   return Promise.all([document.fonts.load(cssFont(tf, 16), $('title').value.trim() || 'A'), document.fonts.load(cssFont(sf, 16), $('subtitle').value.trim() || 'A')]);
+}
+
+// Aerial haze: the far (upper) part of a tilted view fades into the ground colour. MapLibre's own fog
+// only renders with terrain on, so this stands in for it otherwise.
+function paintHaze(ctx, W, H) {
+  const k = Math.min(1, Math.max(0, (map.getPitch() - 30) / 40));
+  if (!k || map.getTerrain()) return;
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+  g.addColorStop(0, theme.bg + Math.round(k * 0.7 * 255).toString(16).padStart(2, '0'));
+  g.addColorStop(1, theme.bg + '00');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H * 0.55);
+}
+
+// Printed look for the export: a soft vignette. Before labels, so text stays crisp.
+// (No grain: noise made the PNG about 5x larger.)
+function paperFinish(ctx, W, H) {
+  const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) / 2);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.12)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
 }
 
 function paintLabels(ctx, W, H) {
