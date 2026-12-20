@@ -7,6 +7,7 @@ import { searchPlaces, placeName } from './geocode.js';
 const $ = (id) => document.getElementById(id);
 const mapEl = $('map');
 const status = (msg) => ($('status').textContent = msg);
+const searchStatus = (msg) => ($('search-status').textContent = msg);
 const ATTRIBUTION = '© OpenStreetMap contributors · OpenFreeMap';
 
 const map = new maplibregl.Map({
@@ -174,10 +175,10 @@ async function search(q, fallback = false) {
     hits = await searchPlaces(q, { signal: ctrl.signal, fallback });
     active = -1;
     render();
-    status(hits.length ? '' : `No match for "${q}".`);
+    searchStatus(hits.length ? '' : `No match for "${q}".`);
   } catch (err) {
     if (err.name === 'AbortError') return;
-    status(fallback ? 'Search failed: ' + err.message : 'Live suggestions unavailable. Press Enter to search.');
+    searchStatus(fallback ? 'Search failed: ' + err.message : 'Live suggestions unavailable. Press Enter to search.');
   }
 }
 
@@ -227,6 +228,7 @@ $('fill-title').addEventListener('click', async () => {
 input.addEventListener('input', () => {
   clearTimeout(timer);
   ctrl?.abort();
+  searchStatus('');
   const q = input.value.trim();
   if (q.length < 3) { hits = []; return render(); }
   timer = setTimeout(() => search(q), 400);

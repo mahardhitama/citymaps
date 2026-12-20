@@ -70,6 +70,8 @@
     #results li small { display: block; color: #777; font-size: 11px; }
     #results li:hover, #results li[aria-selected="true"] { background: #eef2f4; }
     #status { font-size: 12px; color: #555; min-height: 3em; }
+    #search-status { font-size: 12px; color: #555; margin: -4px 0 0; }
+    #search-status:empty { display: none; }
     #preview {
       width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
       background: #1e2226; color: #eee;
@@ -95,6 +97,7 @@
       <label>Place<input name="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" placeholder="Search a city or landmark"></label>
       <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
     </form>
+    <p id="search-status" role="status"></p>
     <fieldset id="themes"><legend>Theme</legend></fieldset>
     <fieldset id="fonts"><legend>Label fonts</legend></fieldset>
     <label class="check"><input type="checkbox" id="elev" checked> Elevation</label>
