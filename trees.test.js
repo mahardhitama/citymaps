@@ -55,3 +55,10 @@ test('no trees inside excluded polygons (ponds in a park)', () => {
   for (const f of t.features) assert.ok(!inPolygon(centre(f), [pond]));
   assert.ok(t.count < scatterTrees([whole]).count);
 });
+
+test('crowns clear excluded footprints, not just trunks (buildings in a park)', () => {
+  const house = sq(x0 + 0.0008, y0 + 0.0008, x0 + 0.0012, y0 + 0.0012);
+  const t = scatterTrees([whole], { exclude: [[house]] });
+  assert.ok(t.count > 0);
+  for (const f of t.features) for (const p of f.geometry.coordinates[0]) assert.ok(!inPolygon(p, [house]));
+});

@@ -59,7 +59,7 @@ for (const [h, key] of [[map.dragRotate._mouseRotate, 'bearingDelta'], [map.drag
 }
 
 // Theme picker: each button previews the theme's ground, buildings, park, water and main roads.
-let theme = themes[init.theme] ?? themes.sage;
+let theme = themes[init.theme] ?? themes.pastel;
 for (const [key, t] of Object.entries(themes)) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -80,16 +80,16 @@ for (const [key, t] of Object.entries(themes)) {
 
 // Font pairing picker: each button previews its title and subtitle faces.
 linkFonts();
-let fontPair = fontPairs[init.font] ?? fontPairs.geist;
+let fontPair = fontPairs[init.font] ?? fontPairs.josefin;
 for (const [key, p] of Object.entries(fontPairs)) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.dataset.font = key;
   btn.setAttribute('aria-pressed', p === fontPair);
   const t = Object.assign(document.createElement('span'), { className: 't', textContent: p.title.upper ? p.name.toUpperCase() : p.name });
-  t.style.cssText = `font-family: "${p.title.family}", ${p.title.fallback}; font-weight: ${p.title.weight}; letter-spacing: ${p.title.spacing}em`;
-  const s = Object.assign(document.createElement('span'), { className: 's', textContent: `${p.sub.family} · 3.15° N` });
-  s.style.cssText = `font-family: "${p.sub.family}", ${p.sub.fallback}; font-weight: ${p.sub.weight}; letter-spacing: ${p.sub.spacing}em;` + (p.sub.upper ? 'text-transform: uppercase' : '');
+  t.style.cssText = `font-family: "${p.title.family}", ${p.title.fallback}; font-weight: ${p.title.weight}`;
+  const s = Object.assign(document.createElement('span'), { className: 's', textContent: p.sub.family });
+  s.style.cssText = `font-family: "${p.sub.family}", ${p.sub.fallback}; font-weight: ${p.sub.weight};` + (p.sub.upper ? 'text-transform: uppercase' : '');
   btn.append(t, s);
   btn.addEventListener('click', () => {
     fontPair = p;
@@ -261,7 +261,7 @@ map.on('idle', () => {
   const rendered = (opts) => (on ? map.queryRenderedFeatures(opts) : []).flatMap((f) =>
     f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []);
   const detail = map.getZoom() >= 15, max = detail ? 20000 : 60000; // shaped trees up close, simple blocks further out
-  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water'] }) });
+  trees = scatterTrees(rendered({ layers: ['grass', 'wood'], filter: TREE_FILTER }), { detail, max, exclude: rendered({ layers: ['water', 'buildings'] }) });
   map.getSource('trees').setData(trees);
   status(trees.count >= max ? `Tree cap reached (${max / 1000}k); zoom in for full cover.` : '');
 });
@@ -312,7 +312,8 @@ function pick(i) {
   map.flyTo({ center: [lon, lat], zoom: 15.5 });
   input.value = f.properties.name || detail(f.properties);
   autoFillTitle(input.value);
-  if (!$('subtitle').value) fillCoords(lat, lon);
+  if (!$('subtitle').value || $('subtitle').value === filled?.text) fillCoords(lat, lon);
+  pinLabels(lon, lat);
   hits = [];
   render();
 }
@@ -360,6 +361,7 @@ $('surprise').addEventListener('click', () => {
   input.value = name;
   $('title').value = autoTitle = name; // Surprise always relabels; search keeps a typed title
   fillCoords(lat, lon);
+  pinLabels(lon, lat);
   searchStatus('');
 });
 
@@ -399,7 +401,7 @@ $('fill-title').addEventListener('click', async () => {
   try {
     const name = await placeName(c.lat, c.lng);
     if (!name) return status('No place found here.');
-    $('title').value = name;
+    $('title').value = autoTitle = name; // filled, not typed: keeps following the map
     drawOverlay();
     status('');
   } catch (err) {
@@ -414,6 +416,28 @@ if (!$('title').value) {
   const c = map.getCenter();
   placeName(c.lat, c.lng).then((name) => { if (name) { autoFillTitle(name); saveState(); } }).catch(() => {}); // labels are optional; stay quiet
 }
+
+// Auto-filled labels follow the map centre; typed ones stay. The title waits for the view to settle,
+// since each lookup is a reverse-geocoding call, and drops answers for a centre already left.
+let labelAt = null, titleTimer, titleSeq = 0;
+function pinLabels(lon, lat) { // search and Surprise label their own target; don't geocode over it
+  labelAt = [lon, lat];
+  clearTimeout(titleTimer);
+  titleSeq++;
+}
+map.on('moveend', () => {
+  const c = map.getCenter();
+  if (labelAt && map.project(labelAt).dist(map.project(c)) < 2) return; // rotate, tilt or orbit: centre unchanged
+  labelAt = c;
+  if (filled && $('subtitle').value === filled.text) fillCoords(c.lat, c.lng);
+  const t = $('title').value;
+  if (t && t !== autoTitle) return;
+  clearTimeout(titleTimer);
+  const seq = ++titleSeq;
+  titleTimer = setTimeout(() => placeName(c.lat, c.lng)
+    .then((name) => { if (name && seq === titleSeq) { autoFillTitle(name); saveState(); } })
+    .catch(() => {}), 800);
+});
 
 input.addEventListener('input', () => {
   clearTimeout(timer);

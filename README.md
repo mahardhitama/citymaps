@@ -41,8 +41,8 @@ Then open <http://localhost:5173>. Pushes to `main` deploy to Vercel automatical
 - **Keyboard:** `/` search, `O` orbit, `Ctrl`/`⌘`+`E` export.
 - **Place:** type to search. Results appear after a short pause; ↑/↓ and Enter, or click.
   If Photon is down, suggestions stop but Enter still searches (via Nominatim).
-- **Theme:** Coastal, Paper, Parchment, Pastel, Sage (default), Terracotta.
-- **Label fonts:** 8 title/subtitle pairings (Geist, Playfair, Cormorant, DM Serif, Fraunces, Bebas, Space, Josefin), previewed in their own fonts.
+- **Theme:** Coastal, Parchment, Pastel (default), Sage, Sakura, Terracotta.
+- **Label fonts:** 8 title/subtitle pairings (Bebas, Cormorant, DM Serif, Geist, Iosevka, Josefin (default), Playfair, Space), previewed in their own fonts.
 - **Elevation:** 3D terrain and hillshade, off by default. Exaggeration goes from 1× to 5×; flat cities need about 3×.
 - **Camera toolbar** (above the map): 45° / 60° tilt; view from N, NE, E, SE, S, SW, W, NW; *Orbit* slowly turns the camera.
   "View from N" puts the camera north of the centre, looking south.
@@ -65,7 +65,7 @@ At 16384 px, a 24 × 36 in print comes out at about 455 dpi.
 | Map tiles (buildings, roads, water, parks) | [OpenFreeMap](https://openfreemap.org), OpenMapTiles schema | © OpenStreetMap contributors (ODbL) |
 | Elevation | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen; SRTM, GMTED2010, ETOPO1, …) | Attribution to the listed sources |
 | Place search and reverse lookup | [Photon](https://photon.komoot.io) by komoot; [Nominatim](https://nominatim.org) as fallback (Enter and Fill only, no type-ahead, per its usage policy) | OSM data; fair use |
-| Fonts | Label pairings via [Fontsource](https://fontsource.org) (Geist, Playfair Display, Inter, Cormorant Garamond, Montserrat, DM Serif/Sans, Fraunces, Work Sans, Bebas Neue, IBM Plex Mono, Space Grotesk/Mono, Josefin Sans, Lato) | OFL-1.1 |
+| Fonts | Label pairings via [Fontsource](https://fontsource.org) (Geist, Playfair Display, Inter, Cormorant Garamond, Montserrat, DM Serif/Sans, Iosevka Curly Slab, Iosevka Charon, Bebas Neue, IBM Plex Mono, Space Grotesk/Mono, Josefin Sans, Lato) | OFL-1.1 |
 
 Exports always carry "© OpenStreetMap contributors", plus the elevation credit when elevation is on.
 Keep both on prints: the licences require it.
